@@ -6,28 +6,28 @@
 
 > **Curated showcase.** This repository presents Kaidoku for portfolio review: the README, design
 > documentation, selected backend source, selected tests and media. The complete project (frontend,
-> build and deployment configuration, database schema, data and full history) is kept in a private
+> build and deployment configuration, data and full history) is kept in a private
 > repository. Recruiters and interviewers can ask me for read access or a live walkthrough.
 > **© 2026 Akshat Mishra. All rights reserved.** Not licensed for copying, running or reuse; see
 > [LICENSE](LICENSE).
 
 # Kaidoku (解読)
 
-**Japanese reading companion: grammar breakdown, kanji and vocabulary (JLPT N5–N3)**
+**Japanese reading companion: grammar breakdown (JLPT N5–N3), kanji and vocabulary (JLPT N5–N1)**
 
-**Live demo: [kaidoku.lemonrock-d6e24592.malaysiawest.azurecontainerapps.io](https://kaidoku.lemonrock-d6e24592.malaysiawest.azurecontainerapps.io/)**. It runs on Azure Container Apps and scales to zero when idle, so the first visit after a quiet spell takes about 15 seconds to wake up.
+**Live demo: [kaidoku.lemonrock-d6e24592.malaysiawest.azurecontainerapps.io](https://kaidoku.lemonrock-d6e24592.malaysiawest.azurecontainerapps.io/)**. It runs on Azure Container Apps and scales to zero when idle, so the first visit after a quiet spell takes about 15–20 seconds to wake up.
 
 Kaidoku has three parts:
 
 - **Grammar Pattern Breakdown.** Paste any Japanese text, such as a news article, a manga page, a subtitle line or an email, and Kaidoku highlights the grammar patterns it recognises. Each one is colour-coded by JLPT level (N5–N3), and clicking a highlight explains the pattern.
-- **Kanji Learning.** 640 N5–N3 kanji in study sets of ten, most common first, with study cards, reading quizzes, meaning checks and spaced review.
-- **Vocabulary Learning.** 2,963 N5–N3 words in study sets of about fifteen, with the same cards, quizzes and review.
+- **Kanji Learning.** 2,383 kanji from N5 to N1 in study sets of ten, most common first, with study cards, reading quizzes, meaning checks and spaced review.
+- **Vocabulary Learning.** 7,801 words from N5 to N1 in study sets of about fifteen, plus 2 words taught only in context, with the same cards, quizzes and review. N2 and N1 words show each dictionary sense with its labels.
 
-*Kaidoku* (解読) is Japanese for "deciphering". The grammar engine is a **rule-based Java 21 / Spring Boot service, not an LLM**. Kuromoji splits the text into morphemes, and a small matching engine runs 341 hand-written JSON grammar rules over the token stream. The same input always gives the same output, it needs no external service, and every rule is backed by tests. The kanji and vocabulary modules are an installable web app that keeps your progress in your own browser and works offline after the first visit.
+*Kaidoku* (解読) is Japanese for "deciphering". The grammar engine is a **rule-based Java 21 / Spring Boot service, not an LLM**. Kuromoji splits the text into morphemes, and a small matching engine runs 341 hand-written JSON grammar rules over the token stream. The same input always gives the same output, it needs no external service, and every rule is backed by tests. The kanji and vocabulary modules are an installable web app that keeps your progress in your own browser and works offline after the first visit. Updates install in the background and switch over in one step, so a page never mixes old and new study data.
 
-![A 22-second tour of the live app: the grammar breakdown with explanations, then the kanji and vocabulary modules](docs/media/kaidoku-tour.gif)
+![A 23-second tour of the live app: the grammar breakdown with explanations, then N1 kanji study sets and an N1 word with its dictionary sense labels](docs/media/kaidoku-tour.gif)
 
-*A 22-second tour of the live app ([MP4](docs/media/kaidoku-tour.mp4)).*
+*A 23-second tour of the live app ([MP4](docs/media/kaidoku-tour.mp4)).*
 
 | Home | Grammar breakdown |
 | --- | --- |
@@ -38,10 +38,10 @@ Kaidoku has three parts:
 | | |
 |---|---|
 | Grammar patterns | **341** (36 N5 · 118 N4 · 187 N3), covering every in-scope N5 and N4 point and all 62 N3 points of an openly licensed JLPT grammar checklist, with restrictions ([coverage](#coverage)) |
-| Learning data | **640** kanji, **2,963** words and **2,926** reading questions from [OpenJLPT](https://github.com/evanclan/OpenJLPT) (CC BY-SA 4.0), validated at startup ([details](#kanji-and-vocabulary)) |
-| Tests | **3,374** unit and integration tests + **78** browser tests, run in CI on every push to `main` |
+| Learning data | **2,383** kanji in 240 study sets, **7,801** words in 522 study sets (plus 2 taught in context) and **8,222** reading questions (2,366 kanji, 5,856 vocabulary), from [OpenJLPT](https://github.com/evanclan/OpenJLPT) (CC BY-SA 4.0), with per-sense dictionary labels from JMdict for N2 and N1 words; every file is hash-checked at startup ([details](#kanji-and-vocabulary)) |
+| Tests | **3,407** unit and integration tests (3,406 run in CI; one checks candidate data releases on demand) + **113** browser tests, run in CI on every pull request and every push to `main` |
 | Accuracy | **0.992 precision / 0.989 recall** on 655 regression sentences for the original 199 rules; a first run on a pre-registered held-out set for the 142 new rules scored 0.991 / 0.944 ([methodology](#evaluation)) |
-| Speed | about **24 ms** to analyze 10,000 characters of grammar-dense text ([details](#performance)) |
+| Speed | about **23 ms** to analyze 10,000 characters of grammar-dense text ([details](#performance)) |
 | Stack | Java 21, Spring Boot 4.1, Kuromoji (IPADIC), vanilla JS (ES modules, no build step), IndexedDB, service worker, Docker, GitHub Actions, Playwright, axe-core |
 
 ## Engineering highlights
@@ -49,8 +49,9 @@ Kaidoku has three parts:
 - **Data-driven rule engine.** Grammar lives in JSON, not code. The loader validates every rule at startup and refuses to start on unknown fields, malformed steps, missing examples or a bad cross-reference.
 - **NFA-style matcher.** Rules are indexed by their first token, and each match tracks the set of reachable token offsets, so optional steps, alternatives and bounded gaps never cause exponential backtracking.
 - **Example-driven testing.** Each rule ships with its own examples and near-misses, a reviewed snapshot catches any rule that starts matching another rule's sentences, and a separate evaluation set measures precision and recall.
-- **Fail-closed learning data.** The kanji and vocabulary release is checked at startup against its manifest's SHA-256 hashes, a strict schema, its declared counts, every kanji-to-word link (by Unicode code point) and every quiz question, which must have exactly one correct option, including for words written the same way but read differently.
+- **Fail-closed learning data.** The kanji and vocabulary release is checked at startup against its manifest's SHA-256 hashes, a strict schema, its declared counts, every kanji-to-word link (by Unicode code point) and every quiz question, which must have exactly one correct option, including for words written the same way but read differently. N2 and N1 vocabulary also requires its sense-note and context-contract files, and words that can only be learned in context are kept out of study sets and quizzes.
 - **Local-first progress.** Answers are graded inside a single IndexedDB transaction, so parallel writes never lose an update; every stored record is validated on read and import, and an in-memory fallback keeps the app usable when storage is blocked.
+- **Release-pinned offline updates.** The service worker is generated for each release: it carries a release id and the SHA-256 of every file it caches, installs a complete, verified copy into release-named caches, and switches only once everything has checked out. A failed or interrupted update leaves the previous version working, and a page still controlled by an older worker waits for the switch instead of mixing data.
 - **Production basics.** RFC 9457 error responses, input and body-size limits, a strict Content-Security-Policy, a multi-stage Docker image that runs as a non-root user, CI with a container smoke test, and an automated WCAG audit in the browser tests.
 
 ## Why
@@ -72,7 +73,7 @@ Each of these does something different. The descriptions come from each tool's o
 | [Te-to-Te Reading Checker](https://www.intersc.tsukuba.ac.jp/~kyoten/en/?p=224) (University of Tsukuba) | Checks pasted text against several databases, including the Hagoromo function-word database, and charts the levels of its words and expressions |
 | LLM-based analyzers, such as [Wakatta!](https://apps.apple.com/app/id6757565022) | AI-generated sentence breakdowns with grammar notes and JLPT tags |
 
-Kaidoku's angle is narrower: a deterministic, open-source scan of a whole text that marks every grammar pattern it knows with a level, usable offline or through a REST API.
+Kaidoku's angle is narrower: a deterministic scan of a whole text that marks every grammar pattern it knows with a level, usable through the web app or a REST API, without external AI calls.
 
 ## Features
 
@@ -109,10 +110,12 @@ All 62 N3 points have a rule, with restrictions for ambiguous forms: ～たも�
 - **Study sets.** Each level is split into fixed-size sets: 10 kanji, ordered by how common they are in newspapers, or about 15 words in dictionary order. A set has three activities: study cards, a reading quiz and a meaning check.
 - **Reading quizzes** use only the release's approved questions: four options, exactly one correct, shuffled each time. Words written only in kana, and words with more than one accepted reading, have no reading question.
 - **Meaning checks are self-graded.** You type what you think the word or kanji means, then see every listed meaning and mark whether you had it. Multiple-choice meaning questions are deliberately not used: in the source data, several "verified" ones had two correct answers.
+- **Dictionary senses for N2 and N1.** Each N2 and N1 word lists its senses with their register, field, dialect and spelling or reading restrictions. The labels load only when you open a word, are checked against the release hash before they are shown, and are rendered as plain text.
+- **Words learned in context.** Two N1 entries only make sense inside other words (南 as in 南米, and 天つ as in 天つ神). They have their own pages and never appear in study sets, quizzes or review.
 - **Spaced review.** Reading and meaning are scheduled separately. A miss comes back after 10 minutes; a correct answer after 1 day, then after the previous interval × an ease factor (starting at 2.5, lowered by misses), up to 365 days. Reviews fall due at 04:00 local time on their day. Each reading or meaning track counts as learned after two correct answers in a row, including practice.
 - **Your data stays with you.** Progress lives only in the browser (IndexedDB), with backup to a file, restore (a merge that never replaces newer progress) and reset. There are no accounts and no analytics.
 - **Opening animation.** A four-second intro plays over the dashboard once per launch, then fades straight into it. Skip it with the button or Esc; with reduced motion it shows a still frame briefly. It needs no network and works offline.
-- **Offline.** After one online visit, the dashboard, both libraries, every set, quiz and review work without a connection. The grammar analyzer runs on the server, so it says plainly when it is offline.
+- **Offline.** After one online visit, the dashboard, both libraries, every set, quiz and review work without a connection. An update downloads and verifies the whole new release in the background before switching; if the device has no room for it, Kaidoku says so and keeps working online. The grammar analyzer runs on the server, so it says plainly when it is offline.
 - **Search** accepts kanji, kana, romaji (including macrons such as ōkii) and English.
 
 No example sentences are shown yet: the source's example sentences are withheld until they have had an independent bilingual review.
@@ -154,7 +157,8 @@ The token list is shortened here. `start` and `end` are UTF-16 offsets, so they 
 | `GET /api/tokens?text=…` | Raw Kuromoji tokens, for writing rules |
 | `GET /api/learning/summary` | Counts per level, the dataset version and its attribution |
 | `GET /api/learning/{kanji\|vocab}/lessons?level=N5` | The study sets for a level, with their item ids |
-| `GET /learning/{kanji,vocab,links,questions}.json` | The validated release files themselves |
+| `GET /learning/{kanji,vocab,links,questions,vocab_sense_notes,vocab_context_contracts}.json` | The validated release files themselves, each listed with its SHA-256 in `/learning/manifest.json` |
+| `GET /sw.js` | The service worker for the current release, with its release id and the SHA-256 of every file it caches |
 
 Errors use RFC 9457 `application/problem+json`: **400** for blank text, more than 10,000 characters, malformed JSON or an unknown level, and **413** for a body over 64 KiB, which is rejected before the JSON is parsed.
 
@@ -222,11 +226,11 @@ Token constraints use OR within a list and AND across fields. `baseFormSuffix` a
 | `EvaluationTest` | 3 | Accuracy on the evaluation set (below) |
 | `ExpansionEvaluationTest` | 3 | reports precision and recall of newly added rules on separate held-out sets (evaluation/heldout/), without a floor |
 | `PatternMatcherPerformanceTest` | 1 | Twenty analyses of a text just under the 10,000-character limit within a time budget |
-| `LearningCatalogTest`, `LearningControllerTest` | 40 | Release validation (hashes, schema, counts, code-point links, ambiguous questions), study-set planning, learning API |
-| `SecurityHeadersTest`, `ServiceWorkerPrecacheTest` | 11 | Security headers on every route; every static file is in the offline precache |
+| `LearningCatalogTest`, `LearningControllerTest`, `CandidateAcceptanceTest` | 68 | Release validation (hashes, schema, counts, code-point links, ambiguous questions, sense-note and context-contract files), study-set planning, learning API. `CandidateAcceptanceTest` runs only on demand against a candidate data release, so CI runs 67 of these |
+| `SecurityHeadersTest`, `ServiceWorkerPrecacheTest`, `ReleaseControllerAssembleTest` | 16 | Security headers on every route; every static file is in the offline precache; the service worker's declared hashes match the bytes served |
 | `KaidokuE2eTest` (`-Pe2e`) | 9 | In a real browser: highlighting, cards, level filter, overlaps, hiding nested patterns, mobile layout, invalid input |
-| Learning, quiz, progress and offline E2E tests (`-Pe2e`) | 61 | Dashboard, search, study cards, quizzes, meaning checks, spaced review on a fast-forwarded clock, cross-tab reset, corrupt and blocked storage, backup and restore, touch input, offline use, the opening animation |
-| `AccessibilityE2eTest` (`-Pe2e`) | 8 | axe-core WCAG 2.2 AA checks on 16 screens in light and dark themes at 375 and 1280 px, no horizontal scrolling, visible keyboard focus |
+| Learning, quiz, progress, N2/N1 and offline E2E tests (`-Pe2e`) | 81 | Dashboard, search, study cards, quizzes, meaning checks, spaced review on a fast-forwarded clock, cross-tab reset, corrupt and blocked storage, backup and restore, touch input, N2/N1 sets and sense labels, words learned in context, offline use at every level, release updates (including from the previous service worker and with a full disk), the opening animation |
+| `AccessibilityE2eTest` (`-Pe2e`) | 23 | axe-core WCAG 2.2 AA checks on 30 screens and 2 error states in light and dark themes at 320, 375 and 1280 px and at 200% zoom, no horizontal scrolling, keyboard focus visible and never hidden behind the tab bar |
 
 GitHub Actions runs three jobs on every push to `main` and every pull request: the test suite, the browser tests (in Chrome), and a Docker build that starts the container and checks it answers correctly as a non-root user.
 
@@ -296,18 +300,18 @@ Without the two prefilters, the same 341 rules took over three times as long on 
 
 ## Limitations
 
-- **JLPT levels are unofficial.** The JLPT hasn't published official grammar lists since 2010, so the levels follow commonly used N5–N3 study lists.
+- **JLPT levels are unofficial.** The JLPT hasn't published official grammar, kanji or vocabulary lists since 2010. Grammar levels follow commonly used N5–N3 study lists, and kanji and vocabulary levels are the data source's community estimates, not an exam syllabus.
 - **Split patterns are bounded.** A gap spans at most a few tokens (set per rule, at most 8) and stops at punctuation, so a pattern spread over a long clause, or across a comma the rule doesn't expect, is missed.
 - **Some N3 checklist forms are restricted.** ～たものだ is marked only with a recollection cue such as 昔, よく, 子供のころ, 時代 or たび; without one, it has the same tokens as 'a thing that was ~'. ～に慣れる matches kanji 慣れる only, because kana なれる tokenizes like the potential of なる ('can become'). Kanji 却って is matched, but kana かえって is not marked after a destination such as 家に, へ or まで, or before a motion verb such as きた, where it can be 帰って.
 - **Some readings can't be told apart from tokens alone.** The card says so instead of guessing, but a few cases still produce false positives (see [Evaluation](#evaluation)). Some fused compounds use reviewed word lists, so unlisted words can be missed. Tokenization and ambiguity also cause misses, including 吹き出す and 見え方.
 - **Bare なきゃ / なくちゃ is only matched at the end of a sentence.** Mid-sentence, the same form usually means 'if (you) don't'.
 - **Inline furigana breaks tokenization.** Text copied with readings mixed in (気象庁きしょうちょう) confuses the tokenizer, so copy it without furigana.
-- **Learning data is as published.** Readings and meanings come straight from the pinned OpenJLPT release and have not been edited by a lexicographer. Kanji quizzes test on-readings only, because the release has no approved kun-reading questions.
+- **Learning data is as published.** Readings and meanings come from the pinned data release and have not been edited by a lexicographer; the only changes are three dictionary-verified corrections to colliding reading-question distractors (剝, 枯 and 颯), checked against KANJIDIC2 and Kanjipedia. A few glosses are known to be incomplete and stay as published until they can be reviewed. Kanji quizzes test on-readings only, because the release has no approved kun-reading questions.
 - **Progress is per browser.** Nothing syncs between devices; use backup and restore to move it. A browser may clear site data under storage pressure, so Kaidoku asks for persistent storage where the browser supports it.
 
 ## Roadmap
 
-- N2 patterns
+- N2 and N1 grammar patterns
 - Furigana from token readings
 - Click a word to look it up in JMdict
 - A sentence miner for subtitle files (.srt) that finds sentences with exactly one unknown word
@@ -316,6 +320,7 @@ Without the two prefilters, the same 341 rules took over three times as long on 
 ## Acknowledgements
 
 - [Kuromoji](https://github.com/atilika/kuromoji) by Atilika (Apache License 2.0), with its bundled IPADIC dictionary, does the morphological analysis.
+- Kanji and vocabulary data come from [OpenJLPT](https://github.com/evanclan/OpenJLPT) (CC BY-SA 4.0), which uses JMdict and KANJIDIC2 from the [EDRDG](https://www.edrdg.org/), Jonathan Waller's JLPT lists and Tatoeba. The per-sense labels for N2 and N1 words come from JMdict (CC BY-SA 4.0).
 - The N5–N3 coverage checklist is the grammar lists of the Wikibooks [JLPT Guide](https://en.wikibooks.org/wiki/JLPT_Guide) (compiled by Jonathan Waller, CC BY-SA 4.0). Only pattern names and levels were used as a checklist; no text from it is included here.
 - The rules' examples and explanations were written for this project. The evaluation sentences were drafted and, for the held-out sets, reviewed by separate models, as described under [Evaluation](#evaluation).
 
@@ -339,7 +344,7 @@ Without the two prefilters, the same 341 rules took over three times as long on 
 - `docs/`: the screenshot and real API and rule examples
 
 Not included, by design: the frontend, build files, container and deployment configuration,
-database migrations, data, CI workflows and the full commit history.
+data, CI workflows and the full commit history.
 
 ## Copyright
 
